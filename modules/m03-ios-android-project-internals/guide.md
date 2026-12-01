@@ -409,6 +409,26 @@ Choose one reverse-DNS value as your **base ID**. If iOS and Android already use
 it. If they differ, note both and pick the one you want `app.config.js` to own as the base; Step 6.3
 uses that base ID for both platforms. You need `name`, `slug`, and the base ID in Step 6.3.
 
+**Bare-workflow caveat (read before Step 6.3).** In this program `ios/` and `android/` stay
+committed, so EAS Build compiles those folders as-is. For an existing React Native project it does
+**not** regenerate them from `app.config.js`, and the native values win: `applicationId` in
+`android/app/build.gradle` and `PRODUCT_BUNDLE_IDENTIFIER` in
+`ios/<App>.xcodeproj/project.pbxproj`. Step 6.4 only proves what the Expo config resolves to; it
+does not prove what the binary will contain. If either native ID differs from the base ID you chose
+here, the Dev build in Step 6.7 will still carry the native ID (for example, an Android app still
+showing `com.personalprofileapp` when `app.config.js` resolves `org.name.PersonalProfileApp.dev`)
+and the three installs will collide.
+
+**Decision rule:** reconcile them before Step 6.3. Set one `BASE_ID` in `app.config.js`, then run
+`APP_VARIANT=production npx expo prebuild --clean` in the real project and commit the regenerated
+native folders. Before **each** `eas build` in Steps 6.7–6.9, re-run the same command with that
+profile's `APP_VARIANT` (`development`, `preview`, `production`) and commit it; the artifact keeps
+the ID generated at that moment even after you regenerate for the next profile. This is the one
+intentional exception to Step 6.14's scratch-only default — regenerate, do not hand-edit native
+files — and changes committed native folders, so `[confirm with trainer]`. If your cohort cannot do
+that, stop and use the supported Android-flavor/iOS-scheme path, which M03 otherwise defers
+(Section 10).
+
 **If it fails:** "No such file" for `app.json` but an `app.config.js` exists — read that instead and
 carry on. If neither config file exists, you are not in the M01/M02 project; return to Step 5.6. If
 the identity fields are missing from config and the grep commands return nothing, confirm you are in
@@ -540,6 +560,8 @@ EOF
 syntax error. The `version: '1.0.0'` is the user-facing **version number**; `buildNumber: '1'` and
 `versionCode: 1` are the **build numbers** you researched in Step 5.7. They are the same across the
 three variants on purpose — distinctness comes from name, icon, bundle ID/package and scheme.
+This proves the config object only; the native folders must still be reconciled as in Step 6.1 or
+the built binaries will keep their original IDs.
 
 **If it fails:** a syntax error means a placeholder was left unquoted or a template literal was
 broken — compare with the block above. `Cannot find module` means you are not in the project root.
@@ -647,6 +669,8 @@ trainer]`.
 
 > **CHECKPOINT B — configuration.** Tick all before continuing:
 > - [ ] `app.config.js` creates three distinct names, bundle IDs/packages, icons and schemes (6.1–6.4)
+> - [ ] Native `applicationId` / `PRODUCT_BUNDLE_IDENTIFIER` reconciled with the chosen base ID, with
+>       the per-variant prebuild (or trainer-approved flavor/scheme path) planned before each build (6.1)
 > - [ ] `eas.json` has `development`, `preview`, `production` with the matching `APP_VARIANT` (6.5–6.6)
 >
 > Do not build until this checkpoint passes; a collision here is expensive to undo.
@@ -667,12 +691,16 @@ eas build --profile development --platform all
 logs, and finishes with status `Finished` for both `[verify at cohort freeze]`.
 
 **Verify:** open the two build pages; each shows the Dev identity from Step 6.4 and a completed
-artifact. `eas build:list --limit 10` also lists them `[verify at cohort freeze]`.
+artifact — including the `.dev` ID, which requires the `APP_VARIANT=development` native regeneration
+from Step 6.1. `eas build:list --limit 10` also lists them `[verify at cohort freeze]`.
 
 **If it fails:** a credentials error on iOS means the EAS account has no Apple Developer team
 configured `[confirm with trainer]` — run `eas build --profile development --platform android` to
 keep moving and resolve iOS credentials before the checkpoint. An `expo-dev-client is not installed`
-error means run `npx expo install expo-dev-client`, commit, and rebuild this profile.
+error means run `npx expo install expo-dev-client`, commit, and rebuild this profile. If the name and
+icon are right but the package/bundle ID is still the base ID, the committed native folders were not
+regenerated for this profile — run `APP_VARIANT=development npx expo prebuild --clean`, commit, and
+rebuild before continuing.
 
 **Capture:** both build URLs and QR codes.
 
@@ -826,8 +854,9 @@ and rebuild the affected profile.
 **Goal:** run `npx expo prebuild` without letting it regenerate or delete the committed native
 folders — the README's "native folders stay committed, always" rule. This is a decision step:
 **default** = a throwaway copy in `/tmp`; **alternative** = run prebuild in place; **change to the
-alternative only if** you intentionally want to regenerate your committed native folders, which this
-lab does not ask for.
+alternative only if** you intentionally want to regenerate your committed native folders. The
+per-variant regeneration required by Step 6.1 before each EAS build is that intentional case;
+otherwise this lab does not ask for in-place prebuild.
 
 **Where:** your profile app repo root.
 
@@ -882,6 +911,10 @@ not regenerated native folders.
 redo Step 6.14. A dependency error means you omitted `--no-install`; re-run with it.
 
 **Capture:** the command output listing generated files.
+
+**Note:** this scratch run has no `APP_VARIANT`, so it shows the production base ID. To inspect a
+variant here, prefix with `APP_VARIANT=<variant>`; the real builds need the same prefix in the real
+project (Step 6.1).
 
 #### Step 6.16 — Locate the bundle ID and version number in the native folders
 
@@ -994,6 +1027,7 @@ Create the evidence folder from your profile app repo root first: `mkdir -p scre
 | Evidence | Produced by | Where to store it |
 | --- | --- | --- |
 | Three EAS build URLs / QR codes, one per profile | Steps 6.7–6.9 build output | `notes/m03-research.md`, then write-up "Checkpoint evidence" |
+| `APP_VARIANT=<profile> npx expo prebuild --clean` + native ID grep before each build | Step 6.1 caveat / Steps 6.7–6.9 | `notes/m03-research.md` |
 | Screenshot of all three apps installed side by side with distinct names/icons | Steps 6.10–6.13 device screen | `screenshots/m03-three-environments.png` |
 | `adb shell pm list packages` output showing three package IDs | Step 6.13 / check 7.2 | `notes/m03-research.md` |
 | Final `app.config.js` and `eas.json` | Steps 6.3 and 6.5 | committed in your project; link them from the write-up |
@@ -1012,7 +1046,7 @@ Every heading in the template is mapped below.
 | **Why it's built this way (key decisions)** | How `app.config.js` varies identity by environment (Step 6.3), what lives in `eas.json` versus `app.config.js` (Steps 6.5–6.6), and what you found in the native folders (Step 6.16). |
 | **How to build it (teach it to the next trainee)** | Turn Steps 6.1–6.13 into a guide using your own `app.config.js` / `eas.json` as the worked example. |
 | **Concepts worth explaining** | Pick 1-2: app identity (Step 5.7), what an EAS build profile controls (Step 5.8), or why native folders stay committed even though EAS does the building (Section 10 / Step 6.14). Explain in your own words. |
-| **What tripped me up** | Identity collisions between profiles (Step 6.13) and confusion about where `app.config.js` vs `eas.json` settings apply (Steps 6.5–6.6). |
+| **What tripped me up** | Identity collisions between profiles (Step 6.13), confusion about where `app.config.js` vs `eas.json` settings apply (Steps 6.5–6.6), and native IDs overriding the resolved config in a bare project (Step 6.1). |
 | **Checkpoint evidence** | The three side-by-side installs and distinct package IDs from Section 8. |
 | **What I'd do differently** | Your own reflection on the identity scheme and icon assets. |
 | **Author `module_03.md`** (tasks.md write-up item 8) | After the build passes VALIDATE, draw the lesson from "How to build it", "Concepts worth explaining" and "Why it's built this way" — not from "What tripped me up" or "What I'd do differently". Close with **exactly 5** open-ended comprehension questions (one per distinct concept; reuse concepts if fewer than 5 exist, never pad), never yes/no, never containing the answer, plus an **Understanding Checklist** with one self-assessable item per question. |
@@ -1022,6 +1056,10 @@ Every heading in the template is mapped below.
 - **Identity collisions** — the most likely failure. If two profiles share a bundle ID/package or
   name, the second install replaces the first. Steps 6.4 and 6.13 are the guards; the fix is to make
   the suffixes distinct and rebuild.
+- **Bare-workflow native IDs** — in a committed `ios/` / `android/` project, the native
+  `applicationId` and `PRODUCT_BUNDLE_IDENTIFIER` win over `app.config.js` during EAS builds. Step
+  6.4 can pass while all three binaries still carry the base ID. Step 6.1's per-variant prebuild rule
+  (or the deferred flavor/scheme path) is what makes the three installs distinct.
 - **`app.config.js` vs `eas.json`** — identity *values* belong in `app.config.js`; `eas.json` picks
   which value set to use (`env.APP_VARIANT`) and controls build/distribution settings. Do not hand-
   edit native project files; that path is deferred to the capstone's Workshop D.
