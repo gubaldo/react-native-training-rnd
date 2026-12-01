@@ -346,8 +346,14 @@ Android version the app supports; `compileSdkVersion` is the SDK it is compiled 
 `targetSdkVersion` is the API level the app declares it is designed for. Google Play raises the
 required `targetSdk` every year — the pinned baseline here is compileSdk 37 / targetSdk 36, and the
 Solution Design records that Play has required new apps and updates to target API 36 since
-31 August 2026 `[verify at cohort freeze]`. You only need to find these at a glance in
-`android/build.gradle`; you are not changing them.
+31 August 2026 `[verify at cohort freeze]`. With the pinned Expo SDK 58 template you will not find
+literal SDK numbers in `android/build.gradle`: `android/app/build.gradle` references
+`rootProject.ext.compileSdkVersion`, `.minSdkVersion` and `.targetSdkVersion`, and the
+`expo-root-project` Gradle plugin supplies those values from the React Native version catalog
+(defaults: compileSdk 37 / targetSdk 36 / minSdk 24) unless overridden by `android.*Version`
+properties in `android/gradle.properties`. To see the resolved numbers, run
+`(cd android && ./gradlew -q properties | grep -E 'compileSdkVersion|minSdkVersion|targetSdkVersion')`.
+You are only locating these, not changing them.
 
 #### Step 5.10 — Record the Android SDK answer
 
@@ -930,25 +936,35 @@ ls /tmp/m03-prebuild/ios
 grep -n 'CFBundleIdentifier\|CFBundleShortVersionString\|CFBundleVersion' /tmp/m03-prebuild/ios/<App>/Info.plist
 grep -n 'PRODUCT_BUNDLE_IDENTIFIER' /tmp/m03-prebuild/ios/<App>.xcodeproj/project.pbxproj
 grep -n 'applicationId\|versionCode\|versionName' /tmp/m03-prebuild/android/app/build.gradle
-grep -n 'minSdkVersion\|compileSdkVersion\|targetSdkVersion' /tmp/m03-prebuild/android/build.gradle
+grep -n 'minSdkVersion\|compileSdkVersion\|targetSdkVersion' /tmp/m03-prebuild/android/app/build.gradle
+(cd /tmp/m03-prebuild/android && ./gradlew -q properties | grep -E 'compileSdkVersion|minSdkVersion|targetSdkVersion')
 ```
 
 **You should see:** `Info.plist` lines with `CFBundleIdentifier` (the bundle ID),
 `CFBundleShortVersionString` (the user-facing version, `1.0.0`) and `CFBundleVersion` (the build
 number, `1`); `project.pbxproj` lines with `PRODUCT_BUNDLE_IDENTIFIER`; `android/app/build.gradle`
-lines with `applicationId`, `versionCode` and `versionName`; and `android/build.gradle` lines with
-the three SDK levels you researched in Step 5.10.
+lines with `applicationId`, `versionCode` and `versionName`, plus the three SDK keys as
+`rootProject.ext.*` references. The last command prints the resolved numbers — on this baseline,
+`compileSdkVersion: 37`, `targetSdkVersion: 36` and `minSdkVersion: 24` `[verify at cohort freeze]`.
+The values are injected by the `expo-root-project` plugin (or `android.*Version` properties in
+`android/gradle.properties`), so grepping `android/build.gradle` for those literal keys returns
+nothing on this template — that is expected, not a failed prebuild.
 
 **Verify:** you can name, without looking at this guide, the file that holds each value — that is
-exactly what the Definition of done asks you to point to.
+exactly what the Definition of done asks you to point to. For the SDK levels, name
+`android/app/build.gradle` as the file with the references and the `./gradlew -q properties` output
+as the resolved values.
 
 **If it fails:** `No such file or directory` for `<App>/Info.plist` means the placeholder still says
 `<App>`; copy the real folder name from the `ls` output. If `CFBundleShortVersionString` is absent,
 look for `CFBundleVersion` alone — some templates express the version there; note what you find
-rather than inventing a key.
+rather than inventing a key. If the SDK grep returns nothing, check that you grepped
+`android/app/build.gradle`, not `android/build.gradle`; the latter has no literal SDK keys in this
+template. The first `./gradlew` run may download the Gradle wrapper distribution, so allow it time;
+a plugin-resolution error means the `node_modules` symlink from Step 6.14 is broken.
 
-**Capture:** the four grep outputs plus a note listing each file path and the key it contains, in
-`notes/m03-research.md`.
+**Capture:** the four grep outputs, the resolved SDK property output, and a note listing each file
+path and the key it contains, in `notes/m03-research.md`.
 
 > **CHECKPOINT D — native folders.** Tick all before continuing:
 > - [ ] Prebuild ran in a scratch copy and the real repo's native folders are untouched (6.14–6.15)
@@ -999,13 +1015,17 @@ On iOS, the screen check alone is the pass condition (see Step 6.13).
 grep -n 'CFBundleIdentifier\|CFBundleShortVersionString\|CFBundleVersion' /tmp/m03-prebuild/ios/<App>/Info.plist
 grep -n 'PRODUCT_BUNDLE_IDENTIFIER' /tmp/m03-prebuild/ios/<App>.xcodeproj/project.pbxproj
 grep -n 'applicationId\|versionCode\|versionName' /tmp/m03-prebuild/android/app/build.gradle
-grep -n 'minSdkVersion\|compileSdkVersion\|targetSdkVersion' /tmp/m03-prebuild/android/build.gradle
+grep -n 'minSdkVersion\|compileSdkVersion\|targetSdkVersion' /tmp/m03-prebuild/android/app/build.gradle
+(cd /tmp/m03-prebuild/android && ./gradlew -q properties | grep -E 'compileSdkVersion|minSdkVersion|targetSdkVersion')
 ```
 
 **Pass condition:** you can name `ios/<App>/Info.plist` (`CFBundleIdentifier`,
 `CFBundleShortVersionString`, `CFBundleVersion`), `ios/<App>.xcodeproj/project.pbxproj`
 (`PRODUCT_BUNDLE_IDENTIFIER`) and `android/app/build.gradle` (`applicationId`, `versionCode`,
-`versionName`) as the places where those values land.
+`versionName`, and `compileSdk` / `minSdkVersion` / `targetSdkVersion` as `rootProject.ext.*`
+references) as the places where those values land. The `./gradlew -q properties` output resolves
+them to `compileSdkVersion: 37`, `targetSdkVersion: 36` and `minSdkVersion: 24`
+`[verify at cohort freeze]`; `android/build.gradle` has no literal SDK keys in this template.
 
 #### 7.4 — Final self-review (tasks.md Verify item 4)
 
