@@ -10,31 +10,28 @@ checklist.
 
 ## Why it's built this way (key decisions)
 
-- How did you structure navigation (stack vs tabs, or both), and why?
-- How did you validate the edit form, and what made you confident the validation rules were right?
-- What's actually on your accessibility checklist, and why those items specifically?
+- In RootNavigator, Tabs is inside the root Stack.Navigator with Profile and Settings as bottom tabs, while EditProfile is a screen on the root stack. Placing EditProfile on the root stack hides the bottom tab bar during editing and provides native stack transitions and back navigation, while keeping Profile and Settings one tap away in the tab bar.
+- In EditProfileScreen, onSave runs validateProfile(values) and checks isValid(nextErrors) before calling updateProfile with trimmed name, email, and phone values; editing a field in change(field, value) clears that field's error (errors[field]: undefined). I'm confident in the rules by testing boundary cases—empty or whitespace-only values, invalid formats, and save failures (saveError)—and verifying that error messages and save states behaved as expected.
+- Clear Screen Reader Labels & Roles (accessibilityLabel, accessibilityRole and accessibilityHint)
 
 ## How to build it (teach it to the next trainee)
 
-Write a guide to building an accessible, navigable screen flow from core components, using one of
-your three screens as the worked example.
+1. Nest Tabs (Profile and Settings) inside a root Stack.Navigator with EditProfile, applying colors from useTheme() to screenOptions.
+2. Wrap the Screen in Safe Area & Keyboard Containers.
+3. Build Accessible Form Fields & Clear Errors.
 
 ## Concepts worth explaining
 
-Pick 1-2 ideas — Flexbox layout, safe areas across different device shapes, what the Strict
-TypeScript API changes in how you write components, or (if you used it) what NativeWind trades off
-against `StyleSheet` — and explain each in your own words.
+Phones have different screen shapes, top cutouts, and bottom gesture bars, which can block buttons or text if layout spacing is fixed that's why react-native-safe-area-context is important so we can read the inset values across iOS and Android devices.
 
 ## What tripped me up
 
-Keyboard handling, safe-area edge cases, dark mode surprises, anything the accessibility pass
-caught that you didn't expect.
+None
 
 ## Checkpoint evidence
 
-Show data surviving a restart, navigation working on both platforms, and the accessibility
-checklist passing.
+Go to evidence/m04 to see the screenshot and md files.
 
 ## What I'd do differently
 
-If you started this module over, what would you do differently?
+None
