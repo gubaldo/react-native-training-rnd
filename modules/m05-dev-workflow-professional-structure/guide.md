@@ -1569,6 +1569,36 @@ const [values, setValues] = useState<Profile>(profile);
 const [errors, setErrors] = useState<ProfileErrors>({});
 ```
 
+Type the remaining local state and helpers. `useState(null)` infers `null` only, so give `saveError`
+an explicit union. Type `change` with a `Profile` key so the field name stays type-safe. If you
+extracted a local `Field` helper, give its props an explicit type (the spread props are forwarded to
+`TextInput`); otherwise the destructured props and the `onChangeText` callbacks become implicit
+`any` (`TS7031` / `TS7006`):
+
+```tsx
+import type { TextInputProps } from 'react-native';
+import type { ThemeColors } from '../theme/tokens';
+
+type FieldProps = {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  error?: string;
+  colors: ThemeColors;
+} & Omit<TextInputProps, 'value' | 'onChangeText' | 'style'>;
+
+function Field({ label, value, onChangeText, error, colors, ...inputProps }: FieldProps) {
+  // ...the rest of the M04 body...
+}
+
+const [saveError, setSaveError] = useState<string | null>(null);
+
+function change(field: keyof Profile, value: string) {
+  setValues((current) => ({ ...current, [field]: value }));
+  setErrors((current) => ({ ...current, [field]: undefined }));
+}
+```
+
 `src/screens/SettingsScreen.tsx` — type the tab navigation and remove the old parameter:
 
 ```tsx
