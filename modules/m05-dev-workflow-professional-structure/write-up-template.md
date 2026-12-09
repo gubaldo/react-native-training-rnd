@@ -9,29 +9,26 @@ The restructured profile app, with its storage service and tightened TypeScript/
 
 ## Why it's built this way (key decisions)
 
-- What's the actual interface of your storage service, and why did you shape it that way?
-- What folder structure did you land on, and what would you put somewhere else next time?
+- Before this refactor, AsyncStorage was imported directly on the screen components. We created storage.ts to isolate the AsyncStorage and other components will not worry on the actual AsyncStorage implementation.
+- Proper folder structure to make the project easier to track and navigate.
 
 ## How to build it (teach it to the next trainee)
 
-Write a guide to wrapping a raw storage API (AsyncStorage) behind a clean service interface, using
-your own service as the worked example.
+1. Define the StorageService interface with the methods your app needs.
+2. Export a single storage object and import storage in screens instead of AsyncStorage.
 
 ## Concepts worth explaining
 
-Pick 1-2 ideas — Fast Refresh versus a native rebuild, or why Expo Go couldn't run your app anymore
-once you linked native modules — and explain each in your own words.
+Fast Refresh vs. Native Rebuild: Fast Refresh updates JS/TS code right away without losing the state. Native rebuild compiles the iOS/Android app binary itself, which is needed when adding or changing native packages.
 
 ## What tripped me up
 
-Anything that broke during the restructure, lint/TypeScript friction, React Native DevTools
-surprises.
+None
 
 ## Checkpoint evidence
 
-Show TypeScript and lint passing, and the app running on both platforms after the move.
+Go to evidence/m05 to see the txt files.
 
 ## What I'd do differently
 
-If you started this module over, what would you do differently? If you did the take-home comparison
-against `react-native init`, note what it taught you here too.
+Implement lint and TS rules from the start
