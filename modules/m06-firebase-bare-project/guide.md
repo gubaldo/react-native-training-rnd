@@ -580,9 +580,38 @@ grep -c "RNFB" Podfile.lock
 
 Expected: a number greater than 0.
 
-**If it fails:** Run `pod repo update` and retry. If CocoaPods is broken, revisit M01. If you see
-deployment-target errors, confirm the iOS deployment target matches the cohort baseline [verify at
-cohort freeze].
+**If it fails:**
+
+- Run `pod repo update` and retry. If CocoaPods is broken, revisit M01.
+- If you see deployment-target errors, confirm the iOS deployment target matches the cohort baseline
+  [verify at cohort freeze].
+- If you see `[react-native-firebase] SPM + static linkage is not supported` (or duplicate-symbol
+  errors mentioning Firebase/RNFB), your pods are being built as static libraries but RNFirebase
+  expects dynamic frameworks. Because this project keeps `ios/` committed (no `expo prebuild`), fix
+  it by setting `useFrameworks` to dynamic in `ios/Podfile.properties.json`, then reinstall pods:
+
+  ```bash
+  cd ios
+  node -e "const fs=require('fs'); const p='Podfile.properties.json'; const j=JSON.parse(fs.readFileSync(p,'utf8')); j['ios.useFrameworks']='dynamic'; fs.writeFileSync(p, JSON.stringify(j,null,2)+'\n'); console.log('set ios.useFrameworks=dynamic');"
+  pod install
+  cd ..
+  ```
+
+  **You should see:** `pod install` completes and `Podfile.properties.json` contains
+  `"ios.useFrameworks": "dynamic"`.
+
+  **Verify:**
+
+  ```bash
+  grep -n "ios.useFrameworks" ios/Podfile.properties.json
+  ```
+
+  Expected: a line showing `"ios.useFrameworks": "dynamic"`.
+
+  Do **not** use `npx expo prebuild` to fix this in this module; native folders are committed.
+  If you maintain the Podfile manually and prefer the explicit Podfile line, use
+  `use_frameworks! :linkage => :dynamic` (durable) instead of the one-off `USE_FRAMEWORKS=dynamic`
+  env var [verify at cohort freeze].
 
 **Capture (if evidence is needed):** Terminal output tail showing "Pod installation complete!".
 
@@ -1576,6 +1605,10 @@ Also complete the `tasks.md` Write-up checklist and the `brief.md` DoD checklist
   `android/app/build.gradle` `applicationId` and iOS bundle identifier before downloading.
 - **Forgot `pod install`.** After installing RNFirebase or changing iOS native deps, run
   `cd ios && pod install`.
+- **RNFirebase static-linkage pod error.** If `pod install` fails with
+  `[react-native-firebase] SPM + static linkage is not supported`, set
+  `"ios.useFrameworks": "dynamic"` in `ios/Podfile.properties.json` (hand-maintained `ios/` project,
+  no prebuild) and rerun `pod install`. See Step 6.6.
 - **Forgot Firebase iOS configure.** Missing `FirebaseApp.configure()` / `[FIRApp configure]` causes
   "No Firebase App '[DEFAULT]' has been created".
 - **Rebuilt only Metro, not native app.** After native wiring changes, run `npx expo run:android` /
