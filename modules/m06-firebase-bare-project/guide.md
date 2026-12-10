@@ -438,6 +438,19 @@ if needle not in project_text:
 else:
     print('android/build.gradle already contains google-services classpath')
 
+bom_block = """\n// RNFirebase v27 defaults to Firebase Android BoM 35.x (Kotlin 2.4 metadata).
+// Expo SDK 58 / RN 0.88 template uses Kotlin 2.2.x, so pin BoM to 34.19.0.
+// Remove this override once the cohort Kotlin version is >= 2.4.0. [verify at cohort freeze]
+project.ext {
+  set('react-native', [versions: [firebase: [bom: '34.19.0']]])
+}
+"""
+if "firebase: [bom:" not in project_text:
+    project.write_text(project_text.rstrip() + "\n" + bom_block)
+    print('added Firebase BoM override')
+else:
+    print('Firebase BoM override already present')
+
 app_text = app.read_text()
 apply_line = 'apply plugin: "com.google.gms.google-services"'
 if apply_line not in app_text:
@@ -459,17 +472,22 @@ The version `4.4.4` is a placeholder example [verify at cohort freeze]. If your 
 Gradle `plugins {}` DSL, remove the inserted `apply plugin` line and add
 `id("com.google.gms.google-services")` inside the `plugins {}` block instead.
 
-**You should see:** Output shows `updated android/build.gradle` and `updated android/app/build.gradle`
-(or "already contains...").
+The Firebase BoM override (`34.19.0`) is a compatibility workaround for Expo SDK 58 / Kotlin 2.2.x
+with RNFirebase v27.x (which defaults to BoM 35.x / Kotlin 2.4 metadata). [verify at cohort freeze]
+Remove it when the cohort stack uses Kotlin >= 2.4.0.
+
+**You should see:** Output shows updates for `android/build.gradle`, Firebase BoM override, and
+`android/app/build.gradle`.
 
 **Verify:**
 
 ```bash
 grep -n "com.google.gms:google-services" android/build.gradle
+grep -n "firebase: \\[bom:" android/build.gradle
 grep -n "com.google.gms.google-services" android/app/build.gradle
 ```
 
-Expected: each grep prints one matching line.
+Expected: each grep prints a matching line.
 
 **If it fails:** If your template uses the Gradle `plugins {}` DSL, add `id("com.google.gms.google-services")` there instead; keep the classpath in the project build file. Do not add duplicate plugin applications.
 
@@ -644,9 +662,29 @@ cohort freeze for Expo CLI command]
 **Verify:** The app reaches its home screen without a red native error about Firebase/default app /
 missing google-services config.
 
-**If it fails:** "Default FirebaseApp is not initialized" on Android usually means
-`google-services.json` is in the wrong folder or Gradle plugin wasn't applied. Recheck Steps 6.2-6.3
-and rerun. Clean build if needed: `cd android && ./gradlew clean && cd ..`.
+**If it fails:**
+
+- "Default FirebaseApp is not initialized" on Android usually means `google-services.json` is in the
+  wrong folder or Gradle plugin wasn't applied. Recheck Steps 6.2-6.3 and rerun.
+- `react-native-firebase_auth:compileDebugKotlin FAILED` with `Module was compiled with an
+  incompatible version of Kotlin ... metadata is 2.4.0, expected version is 2.2.0` means the
+  Firebase Android SDK pulled by RNFirebase v27 requires Kotlin >= 2.4.0, but Expo SDK 58 ships
+  Kotlin 2.2.x. Fix by pinning the Firebase Android BoM to `34.19.0` in `android/build.gradle`
+  (Step 6.3), then rerun:
+
+  ```bash
+  cd android && ./gradlew clean && cd ..
+  npx expo run:android
+  ```
+
+  [verify at cohort freeze — remove the BoM pin when the cohort Kotlin version is >= 2.4.0]
+- For other build errors, rerun with more detail:
+
+  ```bash
+  cd android && ./gradlew app:assembleDebug --stacktrace
+  ```
+
+Clean build if needed: `cd android && ./gradlew clean && cd ..`.
 
 **Capture (if evidence is needed):** Screenshot of app running on Android.
 
@@ -1609,6 +1647,10 @@ Also complete the `tasks.md` Write-up checklist and the `brief.md` DoD checklist
   `[react-native-firebase] SPM + static linkage is not supported`, set
   `"ios.useFrameworks": "dynamic"` in `ios/Podfile.properties.json` (hand-maintained `ios/` project,
   no prebuild) and rerun `pod install`. See Step 6.6.
+- **RNFirebase v27 + Expo SDK 58 Kotlin mismatch (Android).** If Android fails with
+  `react-native-firebase_auth:compileDebugKotlin FAILED` and "metadata is 2.4.0, expected version is
+  2.2.0", pin Firebase Android BoM to `34.19.0` in `android/build.gradle` (Step 6.3), clean, and
+  rebuild. This is an Expo SDK 58 / Kotlin 2.2.x compatibility workaround [verify at cohort freeze].
 - **Forgot Firebase iOS configure.** Missing `FirebaseApp.configure()` / `[FIRApp configure]` causes
   "No Firebase App '[DEFAULT]' has been created".
 - **Rebuilt only Metro, not native app.** After native wiring changes, run `npx expo run:android` /
