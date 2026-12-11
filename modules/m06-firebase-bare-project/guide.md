@@ -1121,23 +1121,32 @@ export type Todo = {
 TS
 
 cat > src/services/todoService.ts <<'TS'
-import firestore from '@react-native-firebase/firestore';
+import {
+  addDoc,
+  collection,
+  getDocs,
+  getFirestore,
+  query,
+  serverTimestamp,
+  where,
+} from '@react-native-firebase/firestore';
 import type {Todo} from '../types/todo';
 
 const TODOS = 'todos';
+const db = getFirestore();
 
 export async function createTodo(ownerId: string, title: string): Promise<void> {
-  await firestore().collection(TODOS).add({
+  await addDoc(collection(db, TODOS), {
     ownerId,
     title,
     completed: false,
-    createdAt: firestore.FieldValue.serverTimestamp(),
-    updatedAt: firestore.FieldValue.serverTimestamp(),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
   });
 }
 
 export async function listTodosForOwner(ownerId: string): Promise<Todo[]> {
-  const snapshot = await firestore().collection(TODOS).where('ownerId', '==', ownerId).get();
+  const snapshot = await getDocs(query(collection(db, TODOS), where('ownerId', '==', ownerId)));
   return snapshot.docs.map(doc => ({id: doc.id, ...(doc.data() as Omit<Todo, 'id'>)}));
 }
 TS
@@ -1148,8 +1157,9 @@ TS
 **Verify:** `npx tsc --noEmit` exits 0 and `grep -n "ownerId" src/services/todoService.ts` shows
 owner scoping.
 
-**If it fails:** Type errors: adjust the `Todo` typing to match your RNFirebase version's types
-[verify at cohort freeze].
+**If it fails:** Type errors: confirm the installed `@react-native-firebase/firestore` version
+(`npm ls @react-native-firebase/firestore`) and adjust the `Todo` typing if needed. This guide uses
+the v22+ modular API (`getFirestore()` + module functions), matching current RNFirebase releases.
 
 **Capture (if evidence is needed):** Record the model decision for the write-up. **Default chosen:**
 top-level `todos` collection with `ownerId` field. **Alternative:** `users/{uid}/todos/{todoId}`
