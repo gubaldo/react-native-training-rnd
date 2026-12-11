@@ -1552,21 +1552,58 @@ must check `request.resource.data`). Fix the rule, rerun.
 
 **Run:**
 
-1. Create User A in the app and create a todo owned by User A.
-2. Sign out. Create/sign in as User B.
-3. Attempt to read User A's todo using a dev-only query/path that requests the known todo document
-   ID (or a list filtered incorrectly on purpose during test) — the read must be denied.
-4. Record the permission-denied error.
+1. Publish the tightened rules to your real Firebase project (the local `firestore.rules` file is
+   not enough for a real-project test):
+
+   ```bash
+   npx firebase deploy --only firestore:rules
+   ```
+
+   (Or paste `firestore.rules` into Firebase Console > Firestore Database > Rules > Publish.)
+
+2. Sign in as **User A** in the app, tap **Run Firestore smoke test** (Step 6.15), then copy that
+   todo's document ID from Firebase Console > Firestore Database > Data (`todos` collection, doc
+   where `ownerId` is User A's uid).
+
+3. Add a temporary dev-only button in `src/screens/HomeScreen.tsx` that tries to read User A's todo
+   by ID (remove it after the proof):
+
+   ```tsx
+   import {doc, getDoc, getFirestore} from '@react-native-firebase/firestore';
+   ```
+
+   ```tsx
+   const onCrossUserReadTest = async () => {
+     try {
+       const db = getFirestore();
+       const snap = await getDoc(doc(db, 'todos', '<USER_A_TODO_DOC_ID>'));
+       const data = snap.data() as {ownerId?: string} | undefined;
+       Alert.alert('UNEXPECTED: read succeeded', `ownerId=${data?.ownerId ?? 'unknown'}`);
+     } catch (error) {
+       const message = error instanceof Error ? error.message : String(error);
+       Alert.alert('EXPECTED: denied', message);
+     }
+   };
+   ```
+
+   Render a temporary button (e.g. `<Button title="Dev: read User A todo" onPress={onCrossUserReadTest} />`),
+   then rebuild/reload the app.
+
+4. Sign out, sign in as **User B**, and tap **Dev: read User A todo**. The read must be denied.
+5. Sign out, sign back in as **User A**, and confirm User A can still access their own data.
+6. Remove the temporary button and hardcoded doc ID.
 
 **You should see:** User B gets a permission-denied error; User A can still read their own todo.
 
-**Verify:** The error message/status indicates Firestore permission denied for User B.
+**Verify:** The User B alert shows a Firestore permission-denied error. User A's own-data flow still
+works.
 
-**If it fails:** If B can read A's data, your rules are still weak — return to Step 6.19. If both
-fail, check auth state and rule deployment.
+**If it fails:** If B can read A's data, your tightened rules are not deployed or the condition is
+wrong — return to Step 6.19, redeploy, retest. If both users fail, check auth state and that the rule
+compares `request.auth.uid` to `resource.data.ownerId`.
 
-**Capture (if evidence is needed):** Screenshot showing User B identity and denied error, plus User A
-identity and successful own-data access. Note why emulator was blocked.
+**Capture (if evidence is needed):** Screenshot showing User B identity + denied error, and User A
+identity + successful own-data access. Note why emulator was blocked. Save into `evidence/m06/`.
 
 #### Step 6.22 — Capture final evidence bundle
 
