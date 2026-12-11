@@ -723,21 +723,29 @@ pod install`. Build cache issue: in Xcode Product > Clean Build Folder, then rer
 ```bash
 mkdir -p src/services src/screens src/types
 cat > src/services/authService.ts <<'TS'
-import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+} from '@react-native-firebase/auth';
 
-export type AuthUser = FirebaseAuthTypes.User;
+const auth = getAuth();
+
+export type AuthUser = NonNullable<typeof auth.currentUser>;
 
 export function subscribeToAuthChanges(
   onChange: (user: AuthUser | null) => void,
 ): () => void {
-  return auth().onAuthStateChanged(onChange);
+  return onAuthStateChanged(auth, onChange);
 }
 
 export async function signUpWithEmail(
   email: string,
   password: string,
 ): Promise<AuthUser> {
-  const credential = await auth().createUserWithEmailAndPassword(email.trim(), password);
+  const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
   return credential.user;
 }
 
@@ -745,12 +753,12 @@ export async function signInWithEmail(
   email: string,
   password: string,
 ): Promise<AuthUser> {
-  const credential = await auth().signInWithEmailAndPassword(email.trim(), password);
+  const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
   return credential.user;
 }
 
 export async function signOutUser(): Promise<void> {
-  await auth().signOut();
+  await signOut(auth);
 }
 TS
 ```
@@ -765,8 +773,10 @@ test -f src/services/authService.ts && grep -n "onAuthStateChanged" src/services
 
 Expected: matching line printed.
 
-**If it fails:** If TypeScript complains about React Native Firebase types later, ensure
-`@react-native-firebase/app` is installed and rerun typecheck after Step 6.12.
+**If it fails:** If TypeScript complains about React Native Firebase types, confirm the installed
+`@react-native-firebase/auth` version matches your lockfile (`npm ls @react-native-firebase/auth`)
+and rerun typecheck after Step 6.12. This guide uses the v22+ modular API (`getAuth()` +
+module functions), which matches current RNFirebase releases.
 
 **Capture (if evidence is needed):** Keep this file as the "service layer" evidence for your
 write-up.
