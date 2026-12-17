@@ -767,6 +767,7 @@ Create `src/stores/todoUiStore.ts`:
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { useShallow } from 'zustand/react/shallow';
 
 export type TodoFilter = 'all' | 'active' | 'completed';
 
@@ -817,13 +818,15 @@ export const useTodoUiStore = create<TodoUiState>()(
 export const useTodoFilter = () => useTodoUiStore(state => state.filter);
 export const useTodoDrafts = () => useTodoUiStore(state => state.drafts);
 export const useTodoUiActions = () =>
-  useTodoUiStore(state => ({
-    setFilter: state.setFilter,
-    addDraft: state.addDraft,
-    updateDraft: state.updateDraft,
-    removeDraft: state.removeDraft,
-    clearDrafts: state.clearDrafts,
-  }));
+  useTodoUiStore(
+    useShallow(state => ({
+      setFilter: state.setFilter,
+      addDraft: state.addDraft,
+      updateDraft: state.updateDraft,
+      removeDraft: state.removeDraft,
+      clearDrafts: state.clearDrafts,
+    })),
+  );
 ```
 
 **You should see:** the store compiles, exposes CRUD actions for drafts, selectors, and persistence.
