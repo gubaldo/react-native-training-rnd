@@ -1006,12 +1006,12 @@ export function TodoScreen(): React.JSX.Element {
   const [title, setTitle] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const todos = todosQuery.data ?? [];
   const visibleTodos = useMemo(() => {
+    const todos = todosQuery.data ?? [];
     if (filter === 'active') return todos.filter(t => !t.completed);
     if (filter === 'completed') return todos.filter(t => t.completed);
     return todos;
-  }, [todos, filter]);
+  }, [todosQuery.data, filter]);
 
   const onAdd = async () => {
     setActionError(null);
