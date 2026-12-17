@@ -1080,7 +1080,7 @@ export function TodoScreen(): React.JSX.Element {
             <Button title="Delete" onPress={() => void onDelete(item.id)} />
           </View>
         )}
-        ListEmptyComponent={!todosQuery.isLoading ? <Text>No todos yet.</Text> : null}
+        ListEmptyComponent={!todosQuery.isLoading ? <Text>No todos yet.</Text> : undefined}
       />
     </SafeAreaView>
   );
