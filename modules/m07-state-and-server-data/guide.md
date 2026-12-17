@@ -1156,7 +1156,7 @@ owner; confirm query keys include ownerId; confirm service field names match you
 
 **Where:** `TodoApp/`.
 
-**Run:**
+**Run (part A — create the boundary component):**
 
 ```bash
 mkdir -p src/components
@@ -1201,24 +1201,59 @@ export class AppErrorBoundary extends React.Component<Props, State> {
 }
 ```
 
-Wrap `TodoScreen` (or the screen content) with the boundary in `App.tsx`/navigation. Add a
-dev-only button inside the wrapped tree that throws during render when pressed, for example:
+**Run (part B — wrap `TodoScreen` with the boundary in `App.tsx`):**
+
+Open `App.tsx` and wrap the authenticated todo screen (the part that renders `<TodoScreen />`). This keeps the fallback limited to the todo screen and lets “Try again” remount it.
+
+```tsx
+import { AppErrorBoundary } from './src/components/AppErrorBoundary';
+
+// ...inside Root(), when user is signed in:
+if (user) {
+  return (
+    <AppErrorBoundary>
+      <TodoScreen />
+    </AppErrorBoundary>
+  );
+}
+```
+
+Do **not** wrap the whole provider bootstrap unless you intentionally want a full-app fallback. If you use React Navigation, wrap the authenticated stack/screen instead (for example `<AppErrorBoundary><TodoStack /></AppErrorBoundary>`).
+
+**Run (part C — add a dev-only throw button inside `TodoScreen`):**
+
+The boundary only catches errors thrown during **render** (or lifecycle) of a component inside the wrapped tree. An error thrown inside an `onPress` handler or after `await` will **not** be caught.
+
+In `src/screens/TodoScreen.tsx`, add state and a render-time throw **inside the component**, before the `return`:
 
 ```tsx
 const [shouldThrow, setShouldThrow] = useState(false);
-if (shouldThrow) throw new Error('Demo render error');
-...
-<Button title="Throw render error (dev)" onPress={() => setShouldThrow(true)} />
+
+if (shouldThrow) {
+  throw new Error('Demo render error');
+}
 ```
 
-**You should see:** pressing the demo button shows the fallback UI instead of a full app crash.
+Then add a visible dev-only button inside the screen JSX (for example near the other top buttons):
 
-**Verify:** press the button, observe fallback, press “Try again”, confirm the screen recovers.
+```tsx
+<View style={{ marginVertical: 8 }}>
+  <Button title="Throw render error (dev)" onPress={() => setShouldThrow(true)} />
+</View>
+```
 
-**If it fails:** error boundaries do not catch async errors or event-handler errors. The demo must
-throw during render. Keep the demo button dev-only or remove it after capture.
+**You should see:** pressing “Throw render error (dev)” shows the fallback UI (“Something went wrong.” + message) instead of crashing the whole app.
 
-**Capture (if evidence is needed):** screenshot of the fallback UI.
+**Verify:**
+1. Sign in and open the todo screen.
+2. Tap **Throw render error (dev)**.
+3. Confirm the fallback UI appears.
+4. Tap **Try again**.
+5. Confirm the todo screen renders again.
+
+**If it fails:** if nothing is caught, the throw is probably inside an event handler/async code (move it to render as shown). If the whole app still crashes, confirm `<TodoScreen />` is inside `<AppErrorBoundary>`. If “Try again” does not recover, make sure `reset()` clears state and the thrown state is not persisted outside the boundary.
+
+**Capture (if evidence is needed):** screenshot of the fallback UI and a note that the throw button is dev-only (remove after capture).
 
 #### Step 6.11 — Add a dev-only control to force a save failure
 
