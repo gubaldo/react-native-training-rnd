@@ -1090,15 +1090,18 @@ export function TodoScreen(): React.JSX.Element {
 Also wire `TodoScreen` into your app auth gate. A simple default (adapt to your M06 structure) in `App.tsx`:
 
 ```tsx
-import React from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, SafeAreaView } from 'react-native';
 import { AppProviders } from './src/providers/AppProviders';
 import { useAuthSession } from './src/contexts/AuthSessionContext';
 import { TodoScreen } from './src/screens/TodoScreen';
-import { SignInScreen } from './src/screens/SignInScreen'; // your M06 screen name
+import { SignInScreen } from './src/screens/SignInScreen'; // your M06 screen name/props
+import { SignUpScreen } from './src/screens/SignUpScreen'; // your M06 screen name/props
 
 function Root(): React.JSX.Element {
   const { user, initializing } = useAuthSession();
+  const [authScreen, setAuthScreen] = useState<'signIn' | 'signUp'>('signIn');
+
   if (initializing) {
     return (
       <SafeAreaView style={{ flex: 1, justifyContent: 'center' }}>
@@ -1106,7 +1109,14 @@ function Root(): React.JSX.Element {
       </SafeAreaView>
     );
   }
-  return user ? <TodoScreen /> : <SignInScreen />;
+
+  if (user) return <TodoScreen />;
+
+  return authScreen === 'signIn' ? (
+    <SignInScreen onGoToSignUp={() => setAuthScreen('signUp')} />
+  ) : (
+    <SignUpScreen onGoToSignIn={() => setAuthScreen('signIn')} />
+  );
 }
 
 export default function App(): React.JSX.Element {
@@ -1118,7 +1128,7 @@ export default function App(): React.JSX.Element {
 }
 ```
 
-If your M06 app uses React Navigation, keep the navigator and render `TodoScreen` as the authenticated screen instead.
+If your M06 screen prop names differ, match them (check your existing `SignInScreen`/`SignUpScreen` props). If your M06 app uses React Navigation, keep the navigator and render `TodoScreen` as the authenticated screen instead.
 
 **You should see:** after sign-in you land on the todo screen; after sign-out you return to the auth screen; create/list/toggle/delete work.
 
