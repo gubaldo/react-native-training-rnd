@@ -394,7 +394,6 @@ import {
   doc,
   getDocs,
   getFirestore,
-  orderBy,
   query,
   serverTimestamp,
   updateDoc,
@@ -451,9 +450,12 @@ function mapTodoDoc(id: string, data: Record<string, unknown>): Todo {
 
 export async function listTodos(ownerId: string): Promise<Todo[]> {
   const owner = z.string().min(1).parse(ownerId);
-  const q = query(todosCollection, where('ownerId', '==', owner), orderBy('createdAt', 'desc'));
+  // Avoid a Firestore composite-index requirement during M07 by sorting client-side.
+  const q = query(todosCollection, where('ownerId', '==', owner));
   const snapshot = await getDocs(q);
-  return snapshot.docs.map(d => mapTodoDoc(d.id, d.data() as Record<string, unknown>));
+  return snapshot.docs
+    .map(d => mapTodoDoc(d.id, d.data() as Record<string, unknown>))
+    .sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export async function createTodo(input: CreateTodoInput): Promise<Todo> {
