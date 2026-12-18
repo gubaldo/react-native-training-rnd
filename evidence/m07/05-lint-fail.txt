@@ -1,0 +1,11 @@
+geremyubaldo@AOCSGOMDY663 TodoApp % npm run lint
+
+> todoapp@1.0.0 lint
+> eslint .
+
+
+/Users/geremyubaldo/Desktop/react-native-project/Project/TodoApp/src/screens/TodoScreen.tsx
+  21:1   error    '@react-native-firebase/firestore' import is restricted from being used by a pattern. Import Firebase only in src/services/*  no-restricted-imports
+  21:10  warning  'getFirestore' is defined but never used                                                                                      @typescript-eslint/no-unused-vars
+
+✖ 2 problems (1 error, 1 warning)

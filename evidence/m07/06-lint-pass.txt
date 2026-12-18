@@ -1,0 +1,6 @@
+geremyubaldo@AOCSGOMDY663 TodoApp % npm run lint
+
+> todoapp@1.0.0 lint
+> eslint .
+
+geremyubaldo@AOCSGOMDY663 TodoApp % 
