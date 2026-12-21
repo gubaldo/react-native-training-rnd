@@ -499,42 +499,51 @@ user changes.
 **Where:** your TodoApp repo root. Edit the hook/screen that currently loads todos (for example
 `src/hooks/useTodos.ts` or the to-do screen).
 
-**Run:** add a `useEffect` that subscribes and returns the unsubscribe function. Default pattern
-(keeps TanStack Query as the server-state home by pushing snapshot data into the query cache):
+**Run:** edit your **existing** `useTodosQuery` hook (do not paste this at module top level). Add
+`subscribeToTodos` to the service imports, get `queryClient` inside the hook, keep your existing
+`useQuery` call, then add a `useEffect` below it that subscribes and returns the unsubscribe
+function.
 
 ```ts
 import { useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { subscribeToTodos } from '../services/todoService';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { listTodos, subscribeToTodos /* ...keep existing imports */ } from '../services/todoService';
 
-// inside your hook/component, where ownerId/userId is available:
-const queryClient = useQueryClient();
-const todosQueryKey = ['todos', ownerId];
+export const todosQueryKey = (ownerId: string) => ['todos', ownerId] as const;
 
-const todosQuery = useQuery({
-  queryKey: todosQueryKey,
-  queryFn: () => fetchTodos(ownerId), // keep your existing M07 fetch
-  enabled: !!ownerId,
-});
+export function useTodosQuery(ownerId: string | undefined) {
+  const queryClient = useQueryClient();
 
-useEffect(() => {
-  if (!ownerId) return;
+  const todosQuery = useQuery({
+    queryKey: todosQueryKey(ownerId ?? 'missing-owner'),
+    queryFn: () => listTodos(ownerId as string), // keep your existing M07 fetch function name
+    enabled: Boolean(ownerId),
+  });
 
-  const unsubscribe = subscribeToTodos(
-    ownerId,
-    todos => {
-      queryClient.setQueryData(todosQueryKey, todos);
-    },
-    error => {
-      console.error('todos snapshot error', error);
-    },
-  );
+  useEffect(() => {
+    if (!ownerId) return;
 
-  return () => {
-    unsubscribe();
-  };
-}, [ownerId, queryClient]);
+    const unsubscribe = subscribeToTodos(
+      ownerId,
+      todos => {
+        queryClient.setQueryData(todosQueryKey(ownerId), todos);
+      },
+      error => {
+        console.error('todos snapshot error', error);
+      },
+    );
+
+    return () => {
+      unsubscribe();
+    };
+  }, [ownerId, queryClient]);
+
+  return todosQuery;
+}
 ```
+
+Use your project's real function names. If your M07 hook uses `fetchTodos` instead of `listTodos`,
+keep `fetchTodos`.
 
 **Decision rule (default):** keep server-synced to-do data in **TanStack Query** by writing
 snapshot results with `queryClient.setQueryData(...)`. This preserves the M07 three-homes rule. Do
@@ -553,6 +562,9 @@ npm run lint
 Expected: both pass. The M07 lint rule must still reject Firebase imports outside `src/services/`.
 
 **If it fails:**
+- TypeScript errors like `Cannot find name 'ownerId'` / `fetchTodos` / hook called outside component:
+  you pasted the snippet at module top level or used placeholder names. Move the code inside your
+  existing `useTodosQuery` hook and keep your real M07 fetch/query-key names.
 - Lint fails with `no-restricted-imports` for Firebase: you imported Firebase outside `services/`;
   move the import.
 - Duplicate updates/flicker: make sure you have only one active subscription for the same query key.
