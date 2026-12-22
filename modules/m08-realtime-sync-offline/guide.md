@@ -717,6 +717,11 @@ If your RNFirebase version uses a different signature, adapt it. `[verify at coh
 Then update the hook/screen call from Step 6.2 to accept the metadata:
 
 ```ts
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { listTodos, subscribeToTodos, type TodosSyncMeta } from '../services/todoService';
+
+// inside useTodosQuery:
 const [syncMeta, setSyncMeta] = useState<TodosSyncMeta>({
   hasPendingWrites: false,
   fromCache: false,
@@ -727,18 +732,23 @@ useEffect(() => {
   const unsubscribe = subscribeToTodos(
     ownerId,
     (todos, meta) => {
-      queryClient.setQueryData(todosQueryKey, todos);
+      queryClient.setQueryData(todosQueryKey(ownerId), todos);
       setSyncMeta(meta);
     },
     error => console.error('todos snapshot error', error),
   );
   return () => unsubscribe();
 }, [ownerId, queryClient]);
+
+return { ...todosQuery, syncMeta };
 ```
 
 Finally surface a small indicator in the to-do screen:
 
 ```tsx
+const { data: todos, isLoading, syncMeta } = useTodosQuery(ownerId);
+
+// in JSX:
 <Text>{syncMeta.hasPendingWrites ? 'Pending sync…' : 'Synced'}</Text>
 ```
 
