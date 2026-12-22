@@ -451,13 +451,9 @@ export function subscribeToTodos(
   return onSnapshot(
     q,
     snapshot => {
-      const todos = snapshot.docs.map(d => {
-        const data = d.data();
-        return {
-          id: d.id,
-          ...data,
-        } as Todo;
-      });
+      const todos = snapshot.docs
+        .map(d => mapTodoDoc(d.id, d.data() as Record<string, unknown>)) // reuse your M07 mapper
+        .sort((a, b) => b.createdAt - a.createdAt);
       onTodos(todos);
     },
     onError,
@@ -466,11 +462,9 @@ export function subscribeToTodos(
 ```
 
 If your M07 schema uses different field names (for example `userId` instead of `ownerId`), use the
-existing field name. If your M07 validates documents with Zod, keep that validation:
-
-```ts
-const todos = snapshot.docs.map(d => todoSchema.parse({ id: d.id, ...d.data() }));
-```
+existing field name. **Use your existing M07 mapper** (for example `mapTodoDoc`) instead of
+`todoSchema.parse({ id: d.id, ...d.data() })` directly — Firestore snapshot `Timestamp` fields
+(`createdAt`/`updatedAt`) must be converted to numbers before Zod validation.
 
 **You should see:** the file type-checks locally in your editor; no Firebase imports outside
 `src/services/`.
@@ -486,6 +480,8 @@ Expected: exits with code 0.
 **If it fails:**
 - `Cannot find name 'onSnapshot'`: add `onSnapshot` to the Firestore import.
 - Type errors on `todoSchema`/`Todo`: use the existing M07 types/schemas.
+- Runtime Zod error `expected number, received Timestamp` for `createdAt`/`updatedAt`: use your
+  existing M07 `mapTodoDoc`/`toMillis` mapper (Firestore returns `Timestamp` objects, not numbers).
 - You imported Firebase in a screen by accident: move it back to the service file.
 
 **Capture (if evidence is needed):** note the service file path for the write-up ("Where exactly do
@@ -701,7 +697,9 @@ export function subscribeToTodos(
     q,
     { includeMetadataChanges: true }, // [verify at cohort freeze] option name for pinned RNFirebase API
     snapshot => {
-      const todos = snapshot.docs.map(d => todoSchema.parse({ id: d.id, ...d.data() }));
+      const todos = snapshot.docs
+        .map(d => mapTodoDoc(d.id, d.data() as Record<string, unknown>)) // reuse your M07 mapper (handles Firestore Timestamp -> number)
+        .sort((a, b) => b.createdAt - a.createdAt);
       onTodos(todos, {
         hasPendingWrites: snapshot.metadata.hasPendingWrites,
         fromCache: snapshot.metadata.fromCache,
@@ -771,6 +769,9 @@ Run the app and create a to-do while online; after a moment, the indicator shoul
 - If `includeMetadataChanges` signature differs, check the pinned RNFirebase `onSnapshot` docs.
 - If indicator never becomes synced: log `snapshot.metadata` to confirm metadata events arrive.
 - If you see TypeScript errors, update your `onTodos` callback type to accept the metadata object.
+- If you get a Zod error like `expected number, received Timestamp` for `createdAt`/`updatedAt`:
+  don't parse raw snapshot data directly. Reuse your M07 `mapTodoDoc`/`toMillis` mapper so Firestore
+  `Timestamp` values are converted to numbers before validation.
 
 **Capture (if evidence is needed):** screenshot showing `Pending sync…` or `Synced`.
 
