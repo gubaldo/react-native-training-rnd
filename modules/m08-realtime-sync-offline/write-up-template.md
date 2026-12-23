@@ -9,29 +9,30 @@ Live sync across two devices and offline-safe editing for the to-do list.
 
 ## Why it's built this way (key decisions)
 
-- Where exactly do you set up and tear down your snapshot listeners, and why there?
-- What happens in your app when two edits to the same to-do collide? Is last-write-wins actually
-  good enough here, and how do you know?
+- onSnapshot stays in src/services/todoService.ts (subscribeToTodos) to isolate Firebase imports, and updates the TanStack Query cache via queryClient.setQueryData. It runs inside a useEffect in useTodosQuery and returns unsubscribe() on cleanup to prevent leaks, duplicates, and leftover data on sign-out.
+- Firestore uses last-write-wins—the last edit to reach the server overwrites the earlier one. That's fine for a single-user to-do app, but not for multi-user collaboration.
 
 ## How to build it (teach it to the next trainee)
 
-Write a guide to building a list screen that stays correct offline and resyncs cleanly, using the
-airplane-mode test as the worked example.
+- Install NetInfo & rebuild
+- Add subscribeToTodos in todoService.ts: Use onSnapshot(q, { includeMetadataChanges: true }, ...), reuse mapTodoDoc to convert Firestore Timestamp fields before Zod validation, and return hasPendingWrites and fromCache.
+- Wire it into useTodosQuery: Call subscribeToTodos inside useEffect when ownerId exists, push updates into TanStack Query, store syncMeta in local state, and return unsubscribe() in cleanup.
+- Show network status: Add a useNetworkStatus hook wrapping NetInfo.addEventListener (with cleanup) and handle null safely (isConnected === false). Show Online/Offline and Synced/Pending sync… on screen.
+- Run the airplane-mode test to test the pending write and synced write.
 
 ## Concepts worth explaining
 
-Pick 1-2 ideas — Firestore's offline persistence model, or the difference between a pending write
-and a synced one — and explain each in your own words.
+- RNFirebase caches loaded data on the device. When offline, reads come from cache and writes are queued locally, then automatically sent to the server once the network returns.
+- Pending write (hasPendingWrites: true) is saved on your device and visible in the UI, but hasn't reached the server yet while synced write (hasPendingWrites: false) is confirmed by Firestore and will be visible to other devices.
 
 ## What tripped me up
 
-Listener cleanup bugs, conflicting-write surprises, anything the two-device test caught that a
-single-device test wouldn't have.
+None
 
 ## Checkpoint evidence
 
-Show the airplane-mode test script passing, with both devices ending in the same state.
+Go to evidence/m08 to see the screenshots.
 
 ## What I'd do differently
 
-If you started this module over, what would you do differently?
+None
